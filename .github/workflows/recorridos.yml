@@ -1,0 +1,29 @@
+name: Actualizar recorridos de la EMT
+on:
+  schedule:
+    - cron: "23 3 * * *"
+  workflow_dispatch:
+  push:
+    paths: [generar.mjs, ".github/workflows/recorridos.yml"]
+permissions:
+  contents: write
+jobs:
+  recorridos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Descargar los horarios oficiales
+        run: |
+          curl -fsSL --retry 4 --retry-delay 20 -o /tmp/gtfs.zip https://gtfs.emtmalaga.es/GTFS/google_transit.zip
+          mkdir -p /tmp/gtfs && unzip -oq /tmp/gtfs.zip -d /tmp/gtfs
+      - name: Generar los datos
+        run: node generar.mjs /tmp/gtfs datos
+      - name: Guardar si han cambiado
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add datos
+          git diff --cached --quiet || (git commit -m "Recorridos actualizados" && git push)
